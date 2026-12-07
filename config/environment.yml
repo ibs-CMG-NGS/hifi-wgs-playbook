@@ -1,0 +1,46 @@
+# ==============================================================================
+# PacBio HiFi WGS Playbook - WSL2(Ubuntu) / Linux 통합 실습 환경 명세서
+#
+# [라이센스 주의사항 — 상업용/회사 환경 Anaconda defaults 채널 회피]
+#   Anaconda의 'defaults' 채널(repo.anaconda.com)은 유료 라이센스 정책 적용 대상이므로
+#   반드시 오픈소스 기반인 Miniforge + conda-forge + bioconda + nodefaults 만 사용합니다.
+#   권장 전역 설정 (~/.condarc):
+#     conda config --add channels conda-forge
+#     conda config --add channels bioconda
+#     conda config --set channel_priority strict
+#
+# 설치 방법 (WSL2 Ubuntu Miniforge 터미널에서 실행):
+#   mamba env create -f config/environment.yml    # 또는 conda env create -f config/environment.yml
+#   conda activate hifi-playbook
+#   python -m bash_kernel.install --user
+# ==============================================================================
+name: hifi-playbook
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python>=3.10,<3.13
+  # 핵심 유전체 CLI 도구 (samtools reset 지원을 위해 >=1.17 지정)
+  - samtools>=1.17
+  - bcftools>=1.17
+  - htslib>=1.17
+  - bedtools>=2.31
+  - minimap2>=2.26
+  - seqtk>=1.4
+  # PacBio 공식 분석 툴체인 (Linux x86_64 사전 빌드 바이너리)
+  - pbmm2
+  - pbsv
+  - sawfish
+  - hiphase
+  - pb-cpg-tools
+  - trgt
+  - paraphase
+  # 변이 기능 주석 (Variant Annotation)
+  - snpeff>=5.2
+  # De novo Assembly
+  - hifiasm>=0.19
+  # 실행형 노트북 커널
+  - jupyterlab
+  - ipykernel
+  - bash_kernel
