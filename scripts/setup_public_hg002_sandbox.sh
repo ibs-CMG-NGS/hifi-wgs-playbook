@@ -113,4 +113,4 @@ echo "[4/4] 체크포인트 샌드박스 생성 실행 (make_sandbox.sh)..."
 bash "${REPO_ROOT}/scripts/make_sandbox.sh"
 
 echo ""
-echo "[완료] 이제 VS Code(WSL)에서 notebooks/01 ~ 08 노트북을 바로 실행할 수 있습니다!"
+echo "[완료] 이제 jupyter lab (또는 VS Code)에서 notebooks/00 ~ 08 노트북을 실행하세요. (README 3-3 참고)"

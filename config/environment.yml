@@ -5,8 +5,8 @@
 #   Anaconda의 'defaults' 채널(repo.anaconda.com)은 유료 라이센스 정책 적용 대상이므로
 #   반드시 오픈소스 기반인 Miniforge + conda-forge + bioconda + nodefaults 만 사용합니다.
 #   권장 전역 설정 (~/.condarc):
-#     conda config --add channels conda-forge
 #     conda config --add channels bioconda
+#     conda config --add channels conda-forge     # 나중에 추가한 채널이 최우선 → conda-forge 최상단
 #     conda config --set channel_priority strict
 #
 # 설치 방법 (WSL2 Ubuntu Miniforge 터미널에서 실행):

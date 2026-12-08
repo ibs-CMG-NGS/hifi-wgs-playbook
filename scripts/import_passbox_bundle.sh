@@ -8,7 +8,8 @@
 # 사용법 (WSL2 Ubuntu 터미널에서 실행):
 #   conda activate hifi-playbook
 #   bash scripts/import_passbox_bundle.sh [번들_tar.gz_경로] [설치_폴더]
-#   (인자 생략 시 /mnt/c/Users/KimYG/passbox-inbox 아래 최신 hifi_playbook_bundle*.tar.gz 자동 탐색)
+#   (인자 생략 시 $PASSBOX_INBOX 또는 /mnt/c/Users/<윈도우사용자>/passbox-inbox 아래
+#    최신 hifi_playbook_bundle*.tar.gz 자동 탐색)
 # ==============================================================================
 
 set -euo pipefail
@@ -21,9 +22,11 @@ DEST_BASE="${2:-${HOME}/hifi_from_server}"
 THREADS="${THREADS:-4}"
 
 if [[ -z "${TAR_PATH}" ]]; then
-  WIN_INBOX="/mnt/c/Users/KimYG/passbox-inbox"
-  if [[ -d "${WIN_INBOX}" ]]; then
-    TAR_PATH=$(find "${WIN_INBOX}" -type f -name "hifi_playbook_bundle*.tar.gz" -printf "%T@ %p\n" 2>/dev/null \
+  INBOXES=()
+  [[ -n "${PASSBOX_INBOX:-}" ]] && INBOXES+=("${PASSBOX_INBOX}")
+  for d in /mnt/c/Users/*/passbox-inbox; do [[ -d "${d}" ]] && INBOXES+=("${d}"); done
+  if (( ${#INBOXES[@]} > 0 )); then
+    TAR_PATH=$(find "${INBOXES[@]}" -type f -name "hifi_playbook_bundle*.tar.gz" -printf "%T@ %p\n" 2>/dev/null \
       | sort -nr | head -n 1 | cut -d' ' -f2- || true)
   fi
 fi
@@ -106,4 +109,4 @@ echo ""
 echo "=== [참고: 서버에 설치된 분석 도구 버전 기록] ==="
 cat "${BUNDLE_ROOT}/server_versions.txt"
 echo "=================================================================="
-echo "[준비 완료] 이제 VS Code(WSL)에서 notebooks/01 ~ 08 노트북을 바로 실행하세요!"
+echo "[준비 완료] 이제 jupyter lab (또는 VS Code)에서 notebooks/00 ~ 08 노트북을 실행하세요. (README 3-3 참고)"

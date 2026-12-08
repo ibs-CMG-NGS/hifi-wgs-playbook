@@ -69,49 +69,106 @@ hifi-wgs-playbook/
 
 ---
 
-## 3. 빠른 시작 가이드 (로컬 WSL2 & 서버 겸용)
+## 3. 빠른 시작 가이드 (처음 사용하는 분은 3-1 → 3-2 → 3-3 순서대로)
 
-### 공통 사전 준비: 로컬 PC(Windows WSL2 Ubuntu) 또는 리눅스에 라이센스 안전한 툴체인 설치
+### 3-0. 지원 환경 및 요구 사항
+| 항목 | 요구 사항 |
+|---|---|
+| OS | **Linux x86_64** 또는 **Windows 10/11 + WSL2 (Ubuntu 22.04/24.04)** — PacBio 툴(pbmm2, sawfish, hiphase, trgt 등)은 linux-64 빌드만 제공되므로 macOS(특히 Apple Silicon)는 지원하지 않습니다. |
+| 디스크 | conda 환경 약 3~4GB + 샌드박스 약 150MB |
+| 메모리 | 8GB 이상 권장 (1Mb 샌드박스 기준) |
+| 네트워크 | 최초 설치·샌드박스 구축 시 인터넷 필요 (UCSC, PacBio 공개 클라우드, NCBI GIAB 접속) |
+| 선택 | Docker(DeepVariant 컨테이너 실행용). 없으면 03번 노트북이 정답 VCF로 자동 대체합니다. |
+
+> **WSL2 사용자:** 저장소는 반드시 WSL 리눅스 홈(`~/...`) 아래에 clone하세요. `/mnt/c/...`(윈도우 드라이브)에 두면 매우 느리고 권한/줄바꿈 문제가 생깁니다.
+
+### 3-1. 툴체인 설치 (최초 1회)
 > **라이센스 안전 원칙:** 상업용/회사 환경에서 Anaconda `defaults` 채널 라이센스 이슈를 피하기 위해 반드시 **Miniforge** + **`conda-forge` / `bioconda` (`nodefaults`)**만 사용합니다.
+
 ```bash
-# Miniforge에서 defaults 채널 없이 conda-forge / bioconda만 사용하도록 설정
-conda config --add channels conda-forge
+# (1) Miniforge 설치 — 이미 conda/mamba가 있다면 생략
+curl -L -O "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh"
+bash Miniforge3-Linux-x86_64.sh -b -p "${HOME}/miniforge3"
+"${HOME}/miniforge3/bin/conda" init bash && exec bash
+
+# (2) 채널 설정: conda-forge가 최우선이 되도록 bioconda → conda-forge 순서로 추가
 conda config --add channels bioconda
+conda config --add channels conda-forge
 conda config --set channel_priority strict
 
+# (3) 저장소 clone 및 환경 생성 (5~15분 소요)
+git clone <이 저장소 URL> ~/hifi-wgs-playbook
+cd ~/hifi-wgs-playbook
 mamba env create -f config/environment.yml    # 또는 conda env create -f config/environment.yml
+
+# (4) Jupyter Bash 커널 등록 — 반드시 hifi-playbook 환경을 activate한 상태에서 실행
 conda activate hifi-playbook
 python -m bash_kernel.install --user
+jupyter kernelspec list                       # 'bash' 커널이 보이면 성공
+
+# (5) 설치 확인
+samtools --version | head -n 1 && pbmm2 --version | head -n 1 && hifiasm --version
 ```
 
-이후 상황에 따라 아래 **3가지 경로 중 하나**만 선택하면 즉시 노트북(`00`~`08`)을 실행할 수 있습니다.
-
-### 경로 A. 집/개인 노트북(WSL2)에서 서버 데이터 없이 바로 시작 (공개 Revio HG002 활용)
-PacBio 공식 클라우드의 HG002 Revio 데이터와 NIST GIAB 정답 VCF에서 `chr20` 1Mb 구간(~35MB)만 스트리밍 추출해 로컬 연습장을 자동 구축합니다.
+### 3-2. 실습 데이터(샌드박스) 준비 — 아래 경로 중 하나 선택
+#### 경로 A. 공개 Revio HG002 데이터로 시작 (스터디 참가자 권장, 서버 불필요)
+PacBio 공식 클라우드의 HG002 Revio 데이터와 NIST GIAB 정답 VCF에서 `chr20` 1Mb 구간만 스트리밍 추출해 로컬 연습장을 자동 구축합니다 (약 1분, ~60MB).
 ```bash
-bash scripts/setup_public_hg002_sandbox.sh
+conda activate hifi-playbook
+bash scripts/setup_public_hg002_sandbox.sh                    # 기본 설치 위치: ~/hifi_local_hg002
+# bash scripts/setup_public_hg002_sandbox.sh /원하는/경로       # 설치 위치 변경 시
 ```
+완료되면 `config/practice.env`가 자동 생성되고, 모든 노트북이 이 파일을 읽어 샌드박스 위치를 찾습니다.
+> 공개 HG002 경로에는 SV 정답 VCF와 TRGT 반복서열 카탈로그가 포함되지 않습니다. 해당 셀은 안내 메시지를 출력하거나 데모 입력으로 대체해 진행됩니다.
 
-### 경로 B. `passbox`로 서버의 실제 분석 중간생성물(비식별화 1Mb 번들)을 로컬로 가져와 시작
-1. **로컬(`laptop`)에서 요청서 발송:** `docs/passbox_request/` 폴더를 대상 노드(`desktop` / `server1` / `server2`)로 전송합니다.
+#### 경로 B. [연구실 내부용] `passbox`로 서버의 실제 분석 중간생성물을 가져와 시작
+> `passbox`는 연구실 내부 전송 도구입니다. 외부 참가자는 경로 A를 사용하세요.
+1. **로컬에서 요청서 발송:** `docs/passbox_request/` 폴더를 서버 노드로 전송합니다.
    ```bash
    passbox setup --json
    passbox send --to server1 --intent request --note "HiFi Playbook 1Mb 실습 번들 요청" ./docs/passbox_request
    ```
 2. **서버에서 패키징 후 회신:** 수신된 `package_for_passbox.sh`를 실행하면 `chr20` 내 실제 SV 포함 1Mb 구간과 단일 염색체 참조서열만 추출하고 샘플 ID를 `PRACTICE_01`로 익명화해 `hifi_playbook_bundle.tar.gz`(~35MB)로 묶어 줍니다.
-3. **로컬(`laptop`) 수신 및 자동 세팅:**
+3. **로컬 수신 및 자동 세팅:**
    ```bash
    passbox pull --all --ack --json
-   # WSL2 터미널에서 실행 (passbox-inbox 내 최신 번들 자동 인식)
-   bash scripts/import_passbox_bundle.sh
+   bash scripts/import_passbox_bundle.sh /path/to/hifi_playbook_bundle.tar.gz
+   # 경로 생략 시 $PASSBOX_INBOX 또는 /mnt/c/Users/*/passbox-inbox 에서 최신 번들을 자동 탐색
    ```
 
-### 경로 C. 회사 데스크탑에서 분석 서버(Remote-SSH)에 직접 접속해 실행
+#### 경로 C. 이미 분석이 끝난 자체 데이터가 있는 서버에서 실행
 ```bash
 cp config/practice.env.example config/practice.env
 vi config/practice.env        # REF_FA, REF_MMI, PROD_BAM 경로 입력
 bash scripts/make_sandbox.sh  # 원하는 구간 지정 가능: bash scripts/make_sandbox.sh chr17:43000000-44000000
 ```
+
+### 3-3. 노트북 실행
+**방법 1 — JupyterLab (권장, 가장 안정적)**
+```bash
+conda activate hifi-playbook
+cd ~/hifi-wgs-playbook
+jupyter lab                   # WSL2: 출력된 http://localhost:8888/... 주소를 윈도우 브라우저에서 열기
+```
+`notebooks/00_...ipynb`부터 열고, 커널이 **Bash**인지 확인한 뒤 첫 셀부터 순서대로 실행합니다.
+
+**방법 2 — VS Code (Remote-WSL / Remote-SSH)**
+1. 확장 설치: `Jupyter` (ms-toolsai.jupyter), WSL 사용 시 `WSL` 확장
+2. 노트북을 열고 우측 상단 **Select Kernel → Jupyter Kernel... → Bash** 선택
+3. 첫 셀을 실행해 `[ERROR] samtools를 찾을 수 없습니다`가 나오지 않는지 확인
+
+> **알려진 문제:** 일부 VS Code Jupyter 확장 버전(WSL 환경)에서 bash_kernel 커널은 시작되지만 셀 실행이 커널에 전달되지 않고 멈춰 있는 현상이 확인되었습니다. 노트북 코드나 커널 설치 문제가 아니므로, 이 경우 **방법 1 (JupyterLab)**을 사용하세요.
+
+### 3-4. 자주 겪는 설치 문제
+| 증상 | 원인 및 해결 |
+|---|---|
+| 첫 셀에서 `[ERROR] config/practice.env가 없습니다` | 3-2의 샌드박스 준비 스크립트를 아직 실행하지 않음 |
+| 첫 셀에서 `[ERROR] samtools를 찾을 수 없습니다` | 커널이 hifi-playbook 환경이 아님 → 환경 activate 후 `python -m bash_kernel.install --user` 재실행, 커널을 Bash로 다시 선택 |
+| 커널 목록에 Bash가 없음 | 3-1 (4) 단계 누락 |
+| `mamba env create` 중 해석(solve) 실패 | `conda config --show channels`로 conda-forge가 최상단인지 확인, `defaults` 채널 제거 |
+| 스크립트 실행 시 `$'\r': command not found` | 윈도우에서 파일을 편집/clone해 CRLF가 섞임 → WSL 안에서 다시 clone |
+| 샌드박스 구축 중 `curl`/`samtools` 원격 접속 오류 | 방화벽/프록시 확인, 잠시 후 재실행 (이미 받은 파일은 건너뜀) |
+
 
 ---
 
